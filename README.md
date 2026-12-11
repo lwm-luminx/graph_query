@@ -92,6 +92,15 @@ Bump `GraphQuery::VERSION` and `CHANGELOG.md`, merge to main, then run the Relea
 Release → Run workflow) or push a tag `vX.Y.Z`. It runs the specs, tags the version (or checks the tag matches it), publishes the gem to RubyGems with trusted publishing (no API key is
 stored), and creates a GitHub release.
 
+## More open source from Love Wins Media
+
+- **[velvet-align](https://github.com/lwm-luminx/velvet-align)** ([docs](https://lwm-luminx.github.io/velvet-align/)): syllable-level lyric forced alignment in Rust, on your own machine (Demucs vocal stem + wav2vec2 CTC).
+- **[diverse_shuffle](https://github.com/lwm-luminx/diverse_shuffle)** ([docs](https://lwm-luminx.github.io/diverse_shuffle/)): a seeded, rule-based diverse shuffle for playlists and lists, in Rust with a pure-Ruby twin.
+- **[retcon](https://github.com/lwm-luminx/retcon)** ([docs](https://lwm-luminx.github.io/retcon/)): VCS-style field-level history, proposals and targeted reverts for Active Record on PostgreSQL.
+- **[Garage RAG](https://github.com/lwm-luminx/garage-rag)** ([garagerag.app](https://garagerag.app/)): local-first personal RAG with an MCP server.
+
+Every project and its docs: <https://lwm-luminx.github.io/>. Built alongside [AudienceKit](https://audiencekit.com/open-source/).
+
 ## License
 
 MIT, copyright Love Wins Media, Inc. See [LICENSE.txt](LICENSE.txt). graph_query was built for
