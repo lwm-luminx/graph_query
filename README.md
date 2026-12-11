@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/lwm-luminx/graph_query/actions/workflows/ci.yml/badge.svg)](https://github.com/lwm-luminx/graph_query/actions/workflows/ci.yml)
 [![Gem](https://img.shields.io/gem/v/graph_query.svg)](https://rubygems.org/gems/graph_query)
+[![Docs](https://img.shields.io/badge/docs-lwm--luminx.github.io-15803d)](https://lwm-luminx.github.io/graph_query/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.txt)
 
 Graph traversals and Cypher queries for Active Record on PostgreSQL. Declare edges on your models from the
 associations they already have; walk them in a Ruby chain, a Cypher-style pattern or a Cypher query; get Active Record
