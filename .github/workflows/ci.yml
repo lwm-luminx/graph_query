@@ -48,4 +48,6 @@ jobs:
       - run: bundle exec rubocop
       - name: RBS signatures
         run: bundle exec rbs collection install && bundle exec rbs validate
+      - name: Sorbet RBI
+        run: bundle exec rake rbi
       - run: gem build graph_query.gemspec
