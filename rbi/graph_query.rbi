@@ -151,6 +151,12 @@ module GraphQuery
       sig { returns(T::Hash[Symbol, Mutation]) }
       def graph_mutations; end
 
+      sig { returns(T::Hash[Symbol, Action]) }
+      def graph_actions; end
+
+      sig { params(name: Symbol, options: T.untyped).returns(Action) }
+      def graph_action(name, **options); end
+
       sig { params(names: Names, options: T.untyped).returns(Query) }
       def traverse(names = nil, **options); end
 
@@ -160,6 +166,12 @@ module GraphQuery
       sig { params(pattern: String, params: T::Hash[Symbol, T.untyped], bindings: T.untyped).returns(Match) }
       def graph_match(pattern, params: {}, **bindings); end
     end
+
+    sig { params(name: T.any(Symbol, String), actor: T.untyped, inputs: T.untyped).returns(T.untyped) }
+    def graph_action(name, actor:, **inputs); end
+
+    sig { params(name: T.any(Symbol, String), actor: T.untyped, inputs: T.untyped).returns(T.untyped) }
+    def perform_graph_action(name, actor:, **inputs); end
 
     sig { params(names: Names, options: T.untyped).returns(Query) }
     def traverse(names = nil, **options); end
@@ -356,6 +368,20 @@ module GraphQuery
 
     sig { params(record: ActiveRecord::Base).returns(ActiveRecord::Base) }
     def destroy(record); end
+  end
+
+  class Action < Mutation
+    sig { returns(Symbol) }
+    def mode; end
+
+    sig { returns(T::Boolean) }
+    def async?; end
+
+    sig { returns(T::Hash[Symbol, T.untyped]) }
+    def metadata; end
+
+    sig { params(record: ActiveRecord::Base, actor: T.untyped, inputs: T.untyped).returns(T.untyped) }
+    def perform(record, actor:, **inputs); end
   end
 
   class Mutation

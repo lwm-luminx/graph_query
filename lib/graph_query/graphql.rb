@@ -202,8 +202,18 @@ module GraphQuery
     # graph_mutations Locale, Venue adds a field for each graph mutation those models declare (locale_adopt, ...).
     module MutationFields
       def graph_mutations(*models, only: nil, except: [], base: ::GraphQL::Schema::RelayClassicMutation)
+        expose(models, :graph_mutations, only, except, base)
+      end
+
+      def graph_actions(*models, only: nil, except: [], base: ::GraphQL::Schema::RelayClassicMutation)
+        expose(models, :graph_actions, only, except, base)
+      end
+
+      private
+
+      def expose(models, registry, only, except, base)
         models.each do |model|
-          model.graph_mutations.each_value do |mutation|
+          model.public_send(registry).each_value do |mutation|
             next if (only && !Array(only).include?(mutation.name)) || Array(except).include?(mutation.name)
 
             klass = ModelMutation.build(mutation, base:)
@@ -253,11 +263,20 @@ module GraphQuery
               key, loader = loaders.fetch(graphql_name)
               [key, loader ? loader.call(value, context) : value]
             end
-            keywords[:graph] = graph if mutation.takes_graph?
-            # Already inside this mutation's transaction: the method's own wrapper opens a savepoint in it.
-            { result: mutation.call(record, **keywords), errors: [] }
+            result = ModelMutation.dispatch(mutation, record, keywords, context, graph)
+            { result:, errors: [] }
           end
         end
+      end
+
+      def dispatch(mutation, record, keywords, context, graph)
+        if mutation.is_a?(Action)
+          result = mutation.call(record, actor: context[:current_user], **keywords)
+          return mutation.async? || result
+        end
+
+        keywords[:graph] = graph if mutation.takes_graph?
+        mutation.call(record, **keywords)
       end
 
       # [GraphQL argument name, type, loader or nil] for one keyword.
@@ -284,6 +303,8 @@ module GraphQuery
       end
 
       def result_type(mutation, type_for)
+        return ::GraphQL::Types::Boolean if mutation.is_a?(Action) && mutation.async?
+
         returns = mutation.returns || mutation.model
         returns = returns.constantize if returns.is_a?(String)
         return SCALARS.fetch(returns) if SCALARS.key?(returns)

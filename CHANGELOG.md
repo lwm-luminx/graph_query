@@ -2,6 +2,7 @@
 
 ## 0.3.0 (unreleased)
 
+- Model actions with keyword arguments, authorization, synchronous or queued execution and opt-in GraphQL fields.
 - A view can declare its projection in `mode: :live` before installing Retcon history or storage.
 
 - Named graph views with field composition, edge inheritance, query metadata, live and projected reads, and

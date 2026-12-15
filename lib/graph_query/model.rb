@@ -51,6 +51,12 @@ module GraphQuery
         end
       end
 
+      def graph_actions = @graph_actions ||= {}
+
+      def graph_action(name, **)
+        graph_actions[name.to_sym] = Action.new(model: self, name:, **)
+      end
+
       def graph_views = @graph_views ||= {}
 
       def graph_view(name, **)
@@ -94,6 +100,14 @@ module GraphQuery
         first = Pattern.parse(pattern, params).nodes.first
         GraphQuery.match(pattern, params:, **bindings, first.var || :__start => all)
       end
+    end
+
+    def graph_action(name, actor:, **inputs)
+      self.class.graph_actions.fetch(name.to_sym).call(self, actor:, **inputs)
+    end
+
+    def perform_graph_action(name, actor:, **inputs)
+      self.class.graph_actions.fetch(name.to_sym).perform(self, actor:, **inputs)
     end
 
     def graph_view(name, source: :live)

@@ -79,3 +79,56 @@ Locale.graph_mutations                # => { adopt: #<GraphQuery::Mutation Local
 - Calling the method from Ruby works the same way, so the same write path backs a console, a job and the API.
 
 See [GraphQL](#graphql) for turning these into mutation fields.
+
+## Model actions
+
+Use an action when a record owns a command that callers can run now or send to a worker. The method
+declares required keywords and defaults. GraphQuery supplies `actor:` and `graph:` when requested.
+The host provides the policy and job. Only the action dispatcher checks the policy, so route external
+requests through it. A direct Ruby method call is ordinary internal code.
+
+```ruby
+class VenueActionJob < ApplicationJob
+  self.enqueue_after_transaction_commit = true # Rails 8
+
+  def perform(venue, action, actor, inputs)
+    venue.perform_graph_action(action, actor:, **inputs)
+  end
+end
+
+class Venue < ApplicationRecord
+  CAN_EDIT = ->(actor, venue, **) { actor && actor.can_edit?(venue) }
+
+  def rename(title:, actor:)
+    Retcon.as(actor) { update!(name: title) }
+    self
+  end
+  graph_action :rename, arguments: { title: String }, authorize: CAN_EDIT
+
+  def refresh_calendar(days: 7)
+    CalendarRefresh.call(self, days:)
+  end
+  graph_action :refresh_calendar, mode: :async, job: VenueActionJob,
+                                  arguments: { days: Integer }, authorize: CAN_EDIT
+end
+
+venue.graph_action(:rename, actor: current_user, title: 'Main Hall')
+venue.graph_action(:refresh_calendar, actor: current_user, days: 14)
+Venue.graph_actions.fetch(:refresh_calendar).metadata
+```
+
+The dispatcher checks keyword names and required inputs. The GraphQL adapter coerces argument types.
+Validate domain constraints in the action or its policy. For versioned writes, use the application's
+Retcon attribution scope inside the action. A raised exception rolls back the action's database writes.
+
+Async dispatch calls `job.perform_later(record, action_name, actor, inputs)`. Use persisted records
+and Active Job serializable inputs. Configure the job to defer enqueue until commit and make retried
+work idempotent. The worker reloads the target and checks the policy again. Pass the authenticated
+actor through the job, never a permission decision. Job serialization, retries and queue choice belong
+to the host.
+
+After extending `GraphQuery::GraphQL::MutationFields`, opt in with
+`graph_actions Venue, only: %i[rename refresh_calendar]`. The generated mutations take the actor
+from `context[:current_user]`. Sync results follow `returns:` (defaulting to the model). Async
+results are a Boolean indicating queue acceptance. Worker completion and errors are separate.
+Existing `graph_mutations` declarations expose no additional fields.

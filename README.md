@@ -13,6 +13,9 @@ extension. It runs on Heroku Postgres, RDS, Supabase or your laptop.
 [Graph views](docs/10-reference.md#graph-views) compose fields and distinct inherited relationships. Read them live,
 from a precomputed Retcon projection, or through an on-demand cache with dependency invalidation.
 
+[Model actions](docs/07-writes.md#model-actions) run authorized commands synchronously or through a host job.
+Expose selected actions as GraphQL mutations.
+
 **Docs: https://lwm-luminx.github.io/graph_query/**
 
 ```ruby
