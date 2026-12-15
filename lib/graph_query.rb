@@ -38,6 +38,7 @@ module GraphQuery
   autoload :Query, 'graph_query/query'
   autoload :Registry, 'graph_query/registry'
   autoload :Syntax, 'graph_query/syntax'
+  autoload :View, 'graph_query/view'
   autoload :Transaction, 'graph_query/transaction'
 
   # Where to start a walk: SQL selecting (node_type, node_id), and the models it can hold.

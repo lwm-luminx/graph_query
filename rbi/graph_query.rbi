@@ -70,13 +70,57 @@ module GraphQuery
     def model_for(thing); end
   end
 
+  class View
+    sig { returns(T.class_of(ActiveRecord::Base)) }
+    def model; end
+
+    sig { returns(Symbol) }
+    def name; end
+
+    sig { returns(Symbol) }
+    def via; end
+
+    sig { returns(T::Array[String]) }
+    def fields; end
+
+    sig { returns(T::Hash[Symbol, Symbol]) }
+    def edges; end
+
+    sig { returns(T.nilable(String)) }
+    def overrides; end
+
+    sig { returns(T.nilable(T.class_of(ActiveRecord::Base))) }
+    def projection; end
+
+    sig { returns(Symbol) }
+    def mode; end
+
+    sig { returns(T::Hash[Symbol, T.untyped]) }
+    def metadata; end
+
+    sig { returns(T::Array[Symbol]) }
+    def sources; end
+
+    sig { params(id: T.untyped, source: Symbol).returns(T.nilable(T::Hash[String, T.untyped])) }
+    def fetch(id, source: :live); end
+  end
+
   # Added to every Active Record model.
   module Model
     extend ActiveSupport::Concern
 
     mixes_in_class_methods(ClassMethods)
 
+    sig { params(name: Symbol, source: Symbol).returns(T.nilable(T::Hash[String, T.untyped])) }
+    def graph_view(name, source: :live); end
+
     module ClassMethods
+      sig { returns(T::Hash[Symbol, View]) }
+      def graph_views; end
+
+      sig { params(name: Symbol, options: T.untyped).returns(View) }
+      def graph_view(name, **options); end
+
       sig do
         params(
           name: Symbol,

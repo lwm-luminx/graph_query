@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- A view can declare its projection in `mode: :live` before installing Retcon history or storage.
+
+- Named graph views with field composition, edge inheritance, query metadata, live and projected reads, and
+  on-demand caching. Projection storage and invalidation depend on Retcon 0.3.0.
+
 ## 0.2.0 (2026-11-19)
 
 - Computed edges: `graph_edge name, to:, computed: -> { ... }` (or a block) returns a relation or SQL, built each

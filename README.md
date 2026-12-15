@@ -10,6 +10,9 @@ associations they already have; walk them in a Ruby chain, a Cypher-style patter
 relations back. Every walk is one recursive CTE, so it needs nothing installed in the database: no Apache AGE, no
 extension. It runs on Heroku Postgres, RDS, Supabase or your laptop.
 
+[Graph views](docs/10-reference.md#graph-views) compose fields and distinct inherited relationships. Read them live,
+from a precomputed Retcon projection, or through an on-demand cache with dependency invalidation.
+
 **Docs: https://lwm-luminx.github.io/graph_query/**
 
 ```ruby
