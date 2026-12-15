@@ -48,9 +48,30 @@ module GraphQuery
   def self.type_name: (scope | String | Symbol) -> String
   def self.model_for: (model_ref) -> singleton(ActiveRecord::Base)
 
+  class View
+    attr_reader model: singleton(ActiveRecord::Base)
+    attr_reader name: Symbol
+    attr_reader via: Symbol
+    attr_reader fields: Array[String]
+    attr_reader edges: Hash[Symbol, Symbol]
+    attr_reader overrides: String?
+    attr_reader projection: singleton(ActiveRecord::Base)?
+    attr_reader mode: Symbol
+    def metadata: () -> Hash[Symbol, untyped]
+    def sources: () -> Array[Symbol]
+    def fetch: (untyped id, ?source: Symbol) -> Hash[String, untyped]?
+  end
+
   # Added to every Active Record model.
   module Model : ActiveRecord::Base
     module ClassMethods
+      def graph_actions: () -> Hash[Symbol, Action]
+      def graph_action: (Symbol name, authorize: untyped, ?arguments: Hash[Symbol, untyped], ?mode: Symbol,
+                         ?job: untyped, ?returns: untyped, ?description: String?) -> Action
+      def graph_views: () -> Hash[Symbol, View]
+      def graph_view: (Symbol name, via: Symbol, ?fields: Array[Symbol | String], ?edges: Hash[Symbol, Symbol],
+                       ?overrides: Symbol?, ?projection: singleton(ActiveRecord::Base)?, ?mode: Symbol,
+                       ?watches: Hash[singleton(ActiveRecord::Base), untyped]) -> View
       def graph_edge: (Symbol name, ?association: Symbol?, ?to: model_ref?, ?through: model_ref?,
                        ?source: Symbol | String | nil, ?target: Symbol | String | nil, ?sql: String?,
                        ?where: edge_condition?, ?computed: computed_edge?) ?{ () -> (ActiveRecord::Relation | String) }
@@ -63,6 +84,9 @@ module GraphQuery
       def graph_match: (String pattern, ?params: Hash[Symbol, untyped], **untyped bindings) -> Match
     end
 
+    def graph_action: (Symbol | String name, actor: untyped, **untyped inputs) -> untyped
+    def perform_graph_action: (Symbol | String name, actor: untyped, **untyped inputs) -> untyped
+    def graph_view: (Symbol name, ?source: Symbol) -> Hash[String, untyped]?
     def traverse: (?names, **untyped) -> Query
     def graph: () -> Query
   end
@@ -222,6 +246,13 @@ module GraphQuery
     def keywords: () -> Array[Symbol]
     def takes_graph?: () -> bool
     def call: (ActiveRecord::Base record, **untyped args) -> untyped
+  end
+
+  class Action < Mutation
+    attr_reader mode: Symbol
+    def async?: () -> bool
+    def metadata: () -> Hash[Symbol, untyped]
+    def perform: (ActiveRecord::Base record, actor: untyped, **untyped inputs) -> untyped
   end
 
   module Age

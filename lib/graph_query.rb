@@ -26,6 +26,7 @@ module GraphQuery
   # Cypher that reads fine but asks for something graph_query doesn't do (comparing two variables, say).
   class UnsupportedCypher < Error; end
 
+  autoload :Action, 'graph_query/action'
   autoload :Age, 'graph_query/age'
   autoload :Associations, 'graph_query/associations'
   autoload :Compiler, 'graph_query/compiler'
@@ -38,6 +39,7 @@ module GraphQuery
   autoload :Query, 'graph_query/query'
   autoload :Registry, 'graph_query/registry'
   autoload :Syntax, 'graph_query/syntax'
+  autoload :View, 'graph_query/view'
   autoload :Transaction, 'graph_query/transaction'
 
   # Where to start a walk: SQL selecting (node_type, node_id), and the models it can hold.

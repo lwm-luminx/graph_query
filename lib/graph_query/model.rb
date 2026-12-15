@@ -51,6 +51,18 @@ module GraphQuery
         end
       end
 
+      def graph_actions = @graph_actions ||= {}
+
+      def graph_action(name, **)
+        graph_actions[name.to_sym] = Action.new(model: self, name:, **)
+      end
+
+      def graph_views = @graph_views ||= {}
+
+      def graph_view(name, **)
+        graph_views[name.to_sym] = View.new(self, name, **)
+      end
+
       # Declares a graph mutation (see GraphQuery::Mutation): graph_mutation def name(...) ... end, options decorates
       # that method; graph_mutation options alone decorates the next method defined.
       def graph_mutation(name = nil, arguments: {}, returns: nil, description: nil)
@@ -88,6 +100,18 @@ module GraphQuery
         first = Pattern.parse(pattern, params).nodes.first
         GraphQuery.match(pattern, params:, **bindings, first.var || :__start => all)
       end
+    end
+
+    def graph_action(name, actor:, **inputs)
+      self.class.graph_actions.fetch(name.to_sym).call(self, actor:, **inputs)
+    end
+
+    def perform_graph_action(name, actor:, **inputs)
+      self.class.graph_actions.fetch(name.to_sym).perform(self, actor:, **inputs)
+    end
+
+    def graph_view(name, source: :live)
+      self.class.graph_views.fetch(name.to_sym).fetch(id, source:)
     end
 
     # The same walks, starting from this record alone.

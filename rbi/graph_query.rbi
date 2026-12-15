@@ -70,13 +70,57 @@ module GraphQuery
     def model_for(thing); end
   end
 
+  class View
+    sig { returns(T.class_of(ActiveRecord::Base)) }
+    def model; end
+
+    sig { returns(Symbol) }
+    def name; end
+
+    sig { returns(Symbol) }
+    def via; end
+
+    sig { returns(T::Array[String]) }
+    def fields; end
+
+    sig { returns(T::Hash[Symbol, Symbol]) }
+    def edges; end
+
+    sig { returns(T.nilable(String)) }
+    def overrides; end
+
+    sig { returns(T.nilable(T.class_of(ActiveRecord::Base))) }
+    def projection; end
+
+    sig { returns(Symbol) }
+    def mode; end
+
+    sig { returns(T::Hash[Symbol, T.untyped]) }
+    def metadata; end
+
+    sig { returns(T::Array[Symbol]) }
+    def sources; end
+
+    sig { params(id: T.untyped, source: Symbol).returns(T.nilable(T::Hash[String, T.untyped])) }
+    def fetch(id, source: :live); end
+  end
+
   # Added to every Active Record model.
   module Model
     extend ActiveSupport::Concern
 
     mixes_in_class_methods(ClassMethods)
 
+    sig { params(name: Symbol, source: Symbol).returns(T.nilable(T::Hash[String, T.untyped])) }
+    def graph_view(name, source: :live); end
+
     module ClassMethods
+      sig { returns(T::Hash[Symbol, View]) }
+      def graph_views; end
+
+      sig { params(name: Symbol, options: T.untyped).returns(View) }
+      def graph_view(name, **options); end
+
       sig do
         params(
           name: Symbol,
@@ -107,6 +151,12 @@ module GraphQuery
       sig { returns(T::Hash[Symbol, Mutation]) }
       def graph_mutations; end
 
+      sig { returns(T::Hash[Symbol, Action]) }
+      def graph_actions; end
+
+      sig { params(name: Symbol, options: T.untyped).returns(Action) }
+      def graph_action(name, **options); end
+
       sig { params(names: Names, options: T.untyped).returns(Query) }
       def traverse(names = nil, **options); end
 
@@ -116,6 +166,12 @@ module GraphQuery
       sig { params(pattern: String, params: T::Hash[Symbol, T.untyped], bindings: T.untyped).returns(Match) }
       def graph_match(pattern, params: {}, **bindings); end
     end
+
+    sig { params(name: T.any(Symbol, String), actor: T.untyped, inputs: T.untyped).returns(T.untyped) }
+    def graph_action(name, actor:, **inputs); end
+
+    sig { params(name: T.any(Symbol, String), actor: T.untyped, inputs: T.untyped).returns(T.untyped) }
+    def perform_graph_action(name, actor:, **inputs); end
 
     sig { params(names: Names, options: T.untyped).returns(Query) }
     def traverse(names = nil, **options); end
@@ -312,6 +368,20 @@ module GraphQuery
 
     sig { params(record: ActiveRecord::Base).returns(ActiveRecord::Base) }
     def destroy(record); end
+  end
+
+  class Action < Mutation
+    sig { returns(Symbol) }
+    def mode; end
+
+    sig { returns(T::Boolean) }
+    def async?; end
+
+    sig { returns(T::Hash[Symbol, T.untyped]) }
+    def metadata; end
+
+    sig { params(record: ActiveRecord::Base, actor: T.untyped, inputs: T.untyped).returns(T.untyped) }
+    def perform(record, actor:, **inputs); end
   end
 
   class Mutation

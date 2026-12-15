@@ -42,6 +42,7 @@ RSpec/LetSetup:
 Style/OneClassPerFile:
   Exclude:
     - spec/support/graph_fixtures.rb
+    - spec/support/view_fixtures.rb
 
 # The compiler and the Cypher parser branch on every shape a step or token can take; splitting them further would
 # scatter one SQL statement across files.
