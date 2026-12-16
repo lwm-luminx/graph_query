@@ -331,7 +331,9 @@ module GraphQuery
     include Enumerable
     extend T::Generic
     Elem = type_member { { fixed: ActiveRecord::Base } }
-    sig { params(record: ActiveRecord::Base, attributes: T.untyped).returns(T.nilable(ActiveRecord::Base)) }
+    sig { override.params(block: T.proc.params(record: ActiveRecord::Base).void).void }
+    def each(&block); end
+    sig { params(record: ActiveRecord::Base, attributes: T::Hash[Symbol, T.untyped]).returns(T.nilable(ActiveRecord::Base)) }
     def add!(record, attributes: {}); end
     sig { params(record: ActiveRecord::Base).returns(T.nilable(ActiveRecord::Base)) }
     def remove!(record); end
@@ -366,8 +368,8 @@ module GraphQuery
   class Transaction
     sig { params(from: ActiveRecord::Base, name: Symbol, via: T.nilable(ModelRef), to: T.nilable(ModelRef)).returns(EdgeSet) }
     def edge_set(from, name, via: nil, to: nil); end
-    sig { params(from: ActiveRecord::Base, name: Symbol, targets: T::Enumerable[ActiveRecord::Base], options: T.untyped).returns(T::Array[ActiveRecord::Base]) }
-    def set_edges(from, name, targets, **options); end
+    sig { params(from: ActiveRecord::Base, name: Symbol, targets: T::Enumerable[ActiveRecord::Base], via: T.nilable(ModelRef), to: T.nilable(ModelRef)).returns(T::Array[ActiveRecord::Base]) }
+    def set_edges(from, name, targets, via: nil, to: nil); end
 
     class Change < Data
       sig { returns(Symbol) }

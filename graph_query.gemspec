@@ -24,5 +24,5 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency 'activerecord', '>= 7.1'
   spec.add_dependency 'pg', '>= 1.5'
-  spec.add_dependency 'retcon', '~> 0.3.1'
+  spec.add_dependency 'retcon', '~> 1.0'
 end

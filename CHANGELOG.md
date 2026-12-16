@@ -1,16 +1,14 @@
 # Changelog
 
-## 0.3.1 (unreleased)
+## 1.0.0 (2026-12-15)
 
 - Add transactional edge sets, explicit empty overrides and cross-model templates with mapped invalidation.
-
-## 0.3.0 (unreleased)
 
 - Model actions with keyword arguments, authorization, synchronous or queued execution and opt-in GraphQL fields.
 - A view can declare its projection in `mode: :live` before installing Retcon history or storage.
 
 - Named graph views with field composition, edge inheritance, query metadata, live and projected reads, and
-  on-demand caching. Projection storage and invalidation depend on Retcon 0.3.0.
+  on-demand caching. Projection storage and invalidation depend on Retcon 1.0.
 
 ## 0.2.0 (2026-11-19)
 
