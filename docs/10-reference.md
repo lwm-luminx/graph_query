@@ -196,3 +196,18 @@ keys propagate down to descendants for inheritance and up to ancestors for colle
 in the same transaction. Direct SQL changes need reconciliation or a rebuild. GraphQuery-created projection
 tables are excluded from Retcon backups. Cache only data shared by all readers of the record. Apply authorization
 and audience scoping before reading a view.
+
+### Materialized template fields
+
+```ruby
+Event.graph_view :listing, via: :series, template: EventSeries, fields: [:name],
+                 overrides: :override_keys, materialized: true, edges: { hosts: :replace },
+                 projection: EventCard, mode: :on_demand
+```
+
+The direct foreign key points to a template of a different type. Declare the same named edges on both types.
+Retcon maps template and template-edge edits back to all referencing events in one batch per watcher.
+For a materialized copy the override keys determine ownership even when inherited copies are non-null.
+An explicitly owned empty edge list replaces the template list. A detached row supplies its own values.
+`Event.graph_views.fetch(:listing).attributes_for(event, series)` composes native field values with a
+preloaded matching template, including before insertion. The graph read returns JSON with source IDs.

@@ -132,3 +132,22 @@ After extending `GraphQuery::GraphQL::MutationFields`, opt in with
 from `context[:current_user]`. Sync results follow `returns:` (defaulting to the model). Async
 results are a Boolean indicating queue acceptance. Worker completion and errors are separate.
 Existing `graph_mutations` declarations expose no additional fields.
+
+### Editing a set
+
+```ruby
+GraphQuery.transaction do |graph|
+  hosts = graph.edge_set(event, :hosts)
+  hosts.add!(guest)
+  hosts.difference!([former_host])
+  hosts.union!(guests) if hosts.subset?(allowed)
+  graph.set_edges(event, :hosts, final_lineup)
+end
+```
+
+Use persisted records. A set selects one writable table edge with equality conditions.
+Disambiguate with `via:` or `to:`. The transaction locks the owner before reading membership for a write.
+`link` and `unlink` are the single-record operations, also named `add_edge` and `remove_edge`.
+`replace!`, `union!`, `difference!`, `intersection!`, `symmetric_difference!` and `clear!` write only the delta.
+Use `same_members?`, `subset?`, `proper_subset?`, `superset?`, `proper_superset?`, `intersect?` and `disjoint?`
+to compare with another set or enumerable. Authorize all records before passing them to the transaction.

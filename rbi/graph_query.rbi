@@ -71,6 +71,15 @@ module GraphQuery
   end
 
   class View
+    sig { returns(T.nilable(T.class_of(ActiveRecord::Base))) }
+    def template; end
+
+    sig { returns(T::Boolean) }
+    def materialized; end
+
+    sig { params(record: ActiveRecord::Base, base: ActiveRecord::Base).returns(T::Hash[String, T.untyped]) }
+    def attributes_for(record, base); end
+
     sig { returns(T.class_of(ActiveRecord::Base)) }
     def model; end
 
@@ -318,7 +327,48 @@ module GraphQuery
     def nodes(var); end
   end
 
+  class EdgeSet
+    include Enumerable
+    extend T::Generic
+    Elem = type_member { { fixed: ActiveRecord::Base } }
+    sig { params(record: ActiveRecord::Base, attributes: T.untyped).returns(T.nilable(ActiveRecord::Base)) }
+    def add!(record, attributes: {}); end
+    sig { params(record: ActiveRecord::Base).returns(T.nilable(ActiveRecord::Base)) }
+    def remove!(record); end
+    sig { returns(T::Array[ActiveRecord::Base]) }
+    def clear!; end
+    sig { params(others: T::Enumerable[ActiveRecord::Base]).returns(T::Boolean) }
+    def subset?(others); end
+    sig { params(others: T::Enumerable[ActiveRecord::Base]).returns(T::Boolean) }
+    def proper_subset?(others); end
+    sig { params(others: T::Enumerable[ActiveRecord::Base]).returns(T::Boolean) }
+    def superset?(others); end
+    sig { params(others: T::Enumerable[ActiveRecord::Base]).returns(T::Boolean) }
+    def proper_superset?(others); end
+    sig { params(others: T::Enumerable[ActiveRecord::Base]).returns(T::Boolean) }
+    def intersect?(others); end
+    sig { params(others: T::Enumerable[ActiveRecord::Base]).returns(T::Boolean) }
+    def disjoint?(others); end
+    sig { params(others: T::Enumerable[ActiveRecord::Base]).returns(T::Boolean) }
+    def same_members?(others); end
+    sig { params(others: T::Enumerable[ActiveRecord::Base]).returns(T::Array[ActiveRecord::Base]) }
+    def replace!(others); end
+    sig { params(others: T::Enumerable[ActiveRecord::Base]).returns(T::Array[ActiveRecord::Base]) }
+    def union!(others); end
+    sig { params(others: T::Enumerable[ActiveRecord::Base]).returns(T::Array[ActiveRecord::Base]) }
+    def difference!(others); end
+    sig { params(others: T::Enumerable[ActiveRecord::Base]).returns(T::Array[ActiveRecord::Base]) }
+    def intersection!(others); end
+    sig { params(others: T::Enumerable[ActiveRecord::Base]).returns(T::Array[ActiveRecord::Base]) }
+    def symmetric_difference!(others); end
+  end
+
   class Transaction
+    sig { params(from: ActiveRecord::Base, name: Symbol, via: T.nilable(ModelRef), to: T.nilable(ModelRef)).returns(EdgeSet) }
+    def edge_set(from, name, via: nil, to: nil); end
+    sig { params(from: ActiveRecord::Base, name: Symbol, targets: T::Enumerable[ActiveRecord::Base], options: T.untyped).returns(T::Array[ActiveRecord::Base]) }
+    def set_edges(from, name, targets, **options); end
+
     class Change < Data
       sig { returns(Symbol) }
       def action; end
@@ -350,6 +400,8 @@ module GraphQuery
         .returns(T.nilable(ActiveRecord::Base))
     end
     def unlink(from, name, to, via: nil); end
+    alias add_edge link
+    alias remove_edge unlink
 
     sig do
       params(new_from: ActiveRecord::Base, name: Symbol, to: ActiveRecord::Base, from: T.nilable(ActiveRecord::Base),

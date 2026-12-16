@@ -25,10 +25,24 @@ module GraphQuery
       @changes = []
     end
 
+    def edge_set(from, name, via: nil, to: nil) = EdgeSet.new(self, from, name, via:, to:)
+
+    def set_edges(from, name, targets, **) = edge_set(from, name, **).replace!(targets)
+
+    # Serialize set changes with single-element writes, including the initially empty case.
+    def lock_edges(owner)
+      raise ArgumentError, 'expected a persisted owner' unless owner.persisted?
+
+      owner.class.unscoped.lock.find(owner.id)
+    end
+
     # Adds the edge name from from to to. Already there: nothing changes. via: names the edge's table model when
     # several edges share the name; attributes: extra columns for a new join row.
     def link(from, name, to, via: nil, attributes: {})
       edge = edge_for(from, name, to, via)
+      raise ArgumentError, 'expected a persisted target' unless to.persisted?
+
+      lock_edges(from)
       record = case kind(edge)
                when :target_row then point(row(edge, to), edge.source_column, from, edge)
                when :source_row then point(row(edge, from), edge.target_column, to, edge)
@@ -37,9 +51,14 @@ module GraphQuery
       note(:link, edge, from, to, record)
     end
 
+    alias add_edge link
+
     # Removes the edge name from from to to. Not there: nothing changes.
     def unlink(from, name, to, via: nil)
       edge = edge_for(from, name, to, via)
+      raise ArgumentError, 'expected a persisted target' unless to.persisted?
+
+      lock_edges(from)
       record = case kind(edge)
                when :target_row then clear(row(edge, to), edge.source_column, from)
                when :source_row then clear(row(edge, from), edge.target_column, to)
@@ -47,6 +66,8 @@ module GraphQuery
                end
       note(:unlink, edge, from, to, record)
     end
+
+    alias remove_edge unlink
 
     # Moves to from one source to another: unlink from from:, link to new_from.
     def relink(new_from, name, to, from:, via: nil, attributes: {})
@@ -101,10 +122,9 @@ module GraphQuery
       end
     end
 
-    # The node's row in the edge's table (the record itself when it is one).
+    # Always read current membership, even when another instance wrote this row earlier.
     def row(edge, node)
-      model = edge.model
-      node.is_a?(model) ? node : model.find(node.id)
+      edge.model.find(node.id)
     end
 
     def point(record, column, node, edge)
@@ -127,7 +147,7 @@ module GraphQuery
     def join_row(edge, from, to, attributes)
       return nil if rows(edge, from, to).exists?
 
-      edge.model.create!(**hash_conditions(edge), **attributes,
+      edge.model.create!(**attributes.stringify_keys, **hash_conditions(edge).stringify_keys,
                            edge.source_column => from.id, edge.target_column => to.id)
     end
 

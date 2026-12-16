@@ -132,4 +132,34 @@ RSpec.describe GraphQuery::View do
     child.destroy!
     expect(read(child, :cached)).to be_nil
   end
+
+  def template_view
+    GqNode.graph_view :card, via: :template, template: GqTemplate, materialized: true, fields: [:title],
+                             overrides: :overrides, edges: { venues: :replace }, projection: GqCard, mode: :on_demand
+  end
+
+  it 'ignores stale materialized values and retains empty overrides' do
+    base = GqTemplate.create!(title: 'Weekly')
+    parent.update!(template: base)
+    GqAssignment.create!(template_id: base.id, target_id: child.id)
+    expect(template_view.attributes_for(parent, base)).to eq('title' => 'Weekly')
+    expect(read(parent, :cached)['edges']['venues']).to eq([['GqNode', child.id]])
+    base.update!(title: 'Moved')
+    expect(read(parent, :projected)).to be_nil
+    expect(read(parent, :cached)['fields']['title']).to eq('Moved')
+    parent.update!(overrides: %w[title venues], title: nil)
+    expect(read(parent, :cached)['fields']['title']).to be_nil
+    expect(read(parent, :cached)['edges']['venues']).to be_empty
+  end
+
+  it 'evicts dates of both templates when an inherited relationship moves' do
+    template_view
+    parent.update!(template: GqTemplate.create!)
+    child.update!(template: GqTemplate.create!)
+    link = GqAssignment.create!(template_id: parent.template_id, target_id: child.id)
+    [parent, child, leaf].each { read(it, :cached) }
+    link.update!(template_id: child.template_id)
+    expect(GqCard.pluck(:id)).to eq([leaf.id])
+    expect(read(child, :cached)['edges']['venues']).to eq([['GqNode', child.id]])
+  end
 end

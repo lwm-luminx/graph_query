@@ -32,6 +32,7 @@ module GraphQuery
   autoload :Compiler, 'graph_query/compiler'
   autoload :Cypher, 'graph_query/cypher'
   autoload :Edge, 'graph_query/edge'
+  autoload :EdgeSet, 'graph_query/edge_set'
   autoload :Match, 'graph_query/match'
   autoload :Model, 'graph_query/model'
   autoload :Mutation, 'graph_query/mutation'

@@ -52,6 +52,9 @@ module GraphQuery
     attr_reader model: singleton(ActiveRecord::Base)
     attr_reader name: Symbol
     attr_reader via: Symbol
+    attr_reader template: singleton(ActiveRecord::Base)?
+    attr_reader materialized: bool
+    def attributes_for: (ActiveRecord::Base record, ActiveRecord::Base base) -> Hash[String, untyped]
     attr_reader fields: Array[String]
     attr_reader edges: Hash[Symbol, Symbol]
     attr_reader overrides: String?
@@ -71,7 +74,7 @@ module GraphQuery
       def graph_views: () -> Hash[Symbol, View]
       def graph_view: (Symbol name, via: Symbol, ?fields: Array[Symbol | String], ?edges: Hash[Symbol, Symbol],
                        ?overrides: Symbol?, ?projection: singleton(ActiveRecord::Base)?, ?mode: Symbol,
-                       ?watches: Hash[singleton(ActiveRecord::Base), untyped]) -> View
+                       ?template: singleton(ActiveRecord::Base)?, ?materialized: bool, ?watches: Hash[singleton(ActiveRecord::Base), untyped]) -> View
       def graph_edge: (Symbol name, ?association: Symbol?, ?to: model_ref?, ?through: model_ref?,
                        ?source: Symbol | String | nil, ?target: Symbol | String | nil, ?sql: String?,
                        ?where: edge_condition?, ?computed: computed_edge?) ?{ () -> (ActiveRecord::Relation | String) }
@@ -213,7 +216,28 @@ module GraphQuery
     def nodes: (Symbol var) -> ActiveRecord::Relation
   end
 
+  class EdgeSet
+    include Enumerable[ActiveRecord::Base]
+    def add!: (ActiveRecord::Base record, ?attributes: Hash[Symbol, untyped]) -> ActiveRecord::Base?
+    def remove!: (ActiveRecord::Base record) -> ActiveRecord::Base?
+    def clear!: () -> Array[ActiveRecord::Base]
+    def subset?: (Enumerable[ActiveRecord::Base] others) -> bool
+    def proper_subset?: (Enumerable[ActiveRecord::Base] others) -> bool
+    def superset?: (Enumerable[ActiveRecord::Base] others) -> bool
+    def proper_superset?: (Enumerable[ActiveRecord::Base] others) -> bool
+    def intersect?: (Enumerable[ActiveRecord::Base] others) -> bool
+    def disjoint?: (Enumerable[ActiveRecord::Base] others) -> bool
+    def same_members?: (Enumerable[ActiveRecord::Base] others) -> bool
+    def replace!: (Enumerable[ActiveRecord::Base] others) -> Array[ActiveRecord::Base]
+    def union!: (Enumerable[ActiveRecord::Base] others) -> Array[ActiveRecord::Base]
+    def difference!: (Enumerable[ActiveRecord::Base] others) -> Array[ActiveRecord::Base]
+    def intersection!: (Enumerable[ActiveRecord::Base] others) -> Array[ActiveRecord::Base]
+    def symmetric_difference!: (Enumerable[ActiveRecord::Base] others) -> Array[ActiveRecord::Base]
+  end
+
   class Transaction
+    def edge_set: (ActiveRecord::Base from, Symbol name, ?via: model_ref?, ?to: model_ref?) -> EdgeSet
+    def set_edges: (ActiveRecord::Base from, Symbol name, Enumerable[ActiveRecord::Base] targets, ?via: model_ref?, ?to: model_ref?) -> Array[ActiveRecord::Base]
     class Change
       attr_reader action: :link | :unlink | :create | :update | :destroy
       attr_reader edge: Edge?
@@ -227,6 +251,8 @@ module GraphQuery
     def link: (ActiveRecord::Base from, Symbol name, ActiveRecord::Base to, ?via: model_ref?,
                ?attributes: Hash[Symbol, untyped]) -> ActiveRecord::Base?
     def unlink: (ActiveRecord::Base from, Symbol name, ActiveRecord::Base to, ?via: model_ref?) -> ActiveRecord::Base?
+    alias add_edge link
+    alias remove_edge unlink
     def relink: (ActiveRecord::Base new_from, Symbol name, ActiveRecord::Base to, from: ActiveRecord::Base?,
                  ?via: model_ref?, ?attributes: Hash[Symbol, untyped]) -> ActiveRecord::Base?
     def linked?: (ActiveRecord::Base from, Symbol name, ActiveRecord::Base to, ?via: model_ref?) -> bool

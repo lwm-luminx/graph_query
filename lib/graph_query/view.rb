@@ -1,18 +1,28 @@
 # frozen_string_literal: true
 
 module GraphQuery
-  # A named query over a self-referential parent edge. Only GraphQuery interprets the hierarchy.
+  # A named query over a parent or template edge. Only GraphQuery interprets the hierarchy.
   class View
     MODES = %i[inherit collect replace own].freeze
-    attr_reader :model, :name, :via, :fields, :edges, :overrides, :projection, :mode
+    attr_reader :model, :name, :via, :fields, :edges, :overrides, :projection, :mode, :template, :materialized
 
-    def initialize(model, name, via:, fields: [], edges: {}, overrides: nil, projection: nil, mode: :sync, watches: {})
+    def initialize(model, name, via:, fields: [], edges: {}, overrides: nil, template: nil, materialized: false,
+                   **storage)
+      @template = template
+      @materialized = materialized
       @model = model
       @name = name.to_sym
       @via = via.to_sym
       @fields = fields.map { it.to_s.dup.freeze }.freeze
       @overrides = overrides.to_s.dup.freeze if overrides
       @edges = edges.transform_keys(&:to_sym).transform_values(&:to_sym).freeze
+      raise ArgumentError, 'materialized views need overrides' if materialized && !overrides
+      raise ArgumentError, 'collection requires a self edge' if template && @edges.value?(:collect)
+
+      configure_storage(**storage)
+    end
+
+    def configure_storage(projection: nil, mode: :sync, watches: {})
       @projection = projection
       @mode = projection ? mode.to_sym : :live
       raise ArgumentError, 'unknown edge resolution mode' unless (@edges.values - MODES).empty?
@@ -22,9 +32,11 @@ module GraphQuery
       configure_projection(watches) unless @mode == :live
     end
 
+    private :configure_storage
+
     def metadata
-      { name:, model: model.name, via:, fields:, overrides:, edges:, projection: projection&.name, mode:,
-        sources: sources.freeze }.freeze
+      { name:, model: model.name, via:, template: template&.name, materialized:, fields:, overrides:, edges:,
+        projection: projection&.name, mode:, sources: sources.freeze }.freeze
     end
 
     def sources
@@ -46,8 +58,19 @@ module GraphQuery
       end
     end
 
+    # Schedulers already have the template and may be composing an unsaved occurrence.
+    # Keep native Ruby types here. Stored graph data is serialized only at the read boundary.
+    def attributes_for(record, base)
+      raise ArgumentError, 'wrong record or template' unless record.is_a?(model) && base.is_a?(template || model)
+      raise ArgumentError, 'template does not match foreign key' unless base.persisted? && record[parent_key] == base.id
+
+      compose([record, base]).first
+    end
+
     # Retcon passes both previous and current owner keys here, including those of moved attachments.
     def dependents(ids)
+      return [] if template
+
       result = []
       if uses_ancestors?
         children = model.where(parent_key => ids)
@@ -67,24 +90,26 @@ module GraphQuery
     def parent_key
       candidates = GraphQuery.registry.walkable([model.polymorphic_name], [via], :out).map(&:first)
       edge = candidates.first
-      unless candidates.one? && edge.to == model.polymorphic_name && edge.table_model == model.name &&
-             edge.source_column == model.primary_key && edge.target_column
-        raise ArgumentError, "#{via} must point to a parent on the same model through a foreign key"
+      unless candidates.one? && edge.to == (template || model).polymorphic_name && edge.table_model == model.name &&
+             edge.source_column == model.primary_key && edge.target_column && edge.conditions.empty?
+        raise ArgumentError, "#{via} must point to a parent through a foreign key"
       end
 
       edge.target_column
     end
 
-    def dependencies(extra)
+    def dependencies(extra, owner)
       sources = extra.to_a
-      edges.each_key do |edge|
-        candidates = GraphQuery.registry.walkable([model.polymorphic_name], [edge], :out)
+      edges.each do |edge, policy|
+        next if owner != model && policy == :own
+
+        candidates = GraphQuery.registry.walkable([owner.polymorphic_name], [edge], :out)
         raise NoEdges, "unknown edge #{edge}" if candidates.empty?
 
         candidates.map(&:first).each do |link|
           if link.sql
             raise ArgumentError, 'computed edges need explicit watches' if extra.empty?
-          elsif link.model != model || link.source_column != model.primary_key
+          elsif link.model != owner || link.source_column != owner.primary_key
             sources << [link.model, link.source_column]
           end
         end
@@ -107,12 +132,28 @@ module GraphQuery
       install_projection(extra)
     end
 
-    def install_projection(extra)
-      dependencies = dependencies(extra)
-      unless [model, *dependencies.map(&:first)].all? { |source| source < Retcon::Model }
-        raise ArgumentError, 'projection sources must be versioned'
-      end
+    def template_dependencies
+      return [] unless template
 
+      [[template, template.primary_key], *dependencies({}, template)]
+    end
+
+    def template_ids(ids) = model.where(parent_key => ids).pluck(model.primary_key)
+
+    def install_projection(extra)
+      direct = dependencies(extra, model)
+      inherited = template_dependencies
+      validate_sources(direct + inherited)
+      register_projection(direct, inherited)
+    end
+
+    def validate_sources(links)
+      return if [model, *links.map(&:first)].all? { |source| source < Retcon::Model }
+
+      raise ArgumentError, 'projection sources must be versioned'
+    end
+
+    def register_projection(direct, inherited)
       parent = parent_key if edges.value?(:collect)
       view = self
       owner = model
@@ -120,7 +161,8 @@ module GraphQuery
       projection.projection(mode:, key: :id, backup: false) do
         watches owner, key: owner.primary_key
         watches owner, key: parent if parent
-        dependencies.each { |klass, column| watches klass, key: column }
+        direct.each { |klass, column| watches klass, key: column }
+        inherited.each { |klass, column| watches klass, key: column, map_keys: view.method(:template_ids) }
         expand_keys { |ids| view.dependents(ids) }
         scopes { owner.pluck(owner.primary_key) }
         compute do |id|
@@ -142,6 +184,8 @@ module GraphQuery
 
     def lineage(node)
       key = parent_key
+      return [node, template.find_by(template.primary_key => node[key])].compact if template
+
       nodes = node.traverse(via, depth: 0..).to_relation(model).index_by(&:id)
       seen = Set.new
       chain = []
@@ -158,19 +202,36 @@ module GraphQuery
       values = {}
       origins = {}
       fields.each do |field|
-        source = chain.find { |row| !row[field].nil? || (overrides && Array(row[overrides]).include?(field)) }
+        source = chain.find { |row| owns?(row, field, chain.last) || (!materialized && !row[field].nil?) }
         values[field] = source&.[](field)
         origins[field] = source&.id
       end
       [values, origins]
     end
 
+    def owns?(row, key, base)
+      return true if materialized && row.equal?(base)
+
+      overrides && row.is_a?(model) && Array(row.public_send(overrides)).include?(key.to_s)
+    end
+
+    def replacement(chain, edge)
+      chain.each do |row|
+        return row.traverse(edge).pairs if owns?(row, edge, chain.last)
+        next if materialized
+
+        pairs = row.traverse(edge).pairs
+        return pairs if pairs.any?
+      end
+      []
+    end
+
     def resolve(edge, policy, node, chain)
       pairs = case policy
               when :own then node.traverse(edge).pairs
-              when :inherit then model.where(model.primary_key => chain.map(&:id)).traverse(edge).pairs
+              when :inherit then GraphQuery.from_pairs(chain.map { [it.class, it.id] }).traverse(edge).pairs
               when :collect then node.traverse(via, direction: :in, depth: 0..).traverse(edge).pairs
-              when :replace then chain.lazy.map { |row| row.traverse(edge).pairs }.find(&:any?) || []
+              when :replace then replacement(chain, edge)
               end
       pairs.sort
     end

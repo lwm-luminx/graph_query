@@ -14,12 +14,8 @@ end
 gem 'graphql', '>= 2.3'
 gem 'rake', '~> 13.0'
 gem 'rbs', '>= 3.9'
-# Use an immutable Retcon revision until 0.3.0 is published.
-if ENV['RETCON_PATH']
-  gem 'retcon', path: ENV.fetch('RETCON_PATH')
-else
-  gem 'retcon', github: 'lwm-luminx/retcon', ref: '155cc1d5c6f0ae819de375e30af6c1520db57b7c'
-end
+# Test a local release candidate before publishing the pair.
+gem 'retcon', path: ENV.fetch('RETCON_PATH') if ENV['RETCON_PATH']
 gem 'rspec', '~> 3.13'
 gem 'rubocop', '~> 1.81', require: false
 gem 'rubocop-rake', require: false

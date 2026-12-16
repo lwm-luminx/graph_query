@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 (unreleased)
+
+- Add transactional edge sets, explicit empty overrides and cross-model templates with mapped invalidation.
+
 ## 0.3.0 (unreleased)
 
 - Model actions with keyword arguments, authorization, synchronous or queued execution and opt-in GraphQL fields.
